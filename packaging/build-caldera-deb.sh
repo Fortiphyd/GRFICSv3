@@ -1,10 +1,14 @@
 #!/bin/bash
 # Build dependencies (must be installed on build machine):
-#   apt install dpkg-dev
+#   apt install dpkg-dev      plus a working Docker
 #
-# This is a thin package — no downloads or compilation at build time.
-# postinst clones Caldera + submodules, builds the magma UI, compiles sandcat
-# agents, and installs Python deps. Expect 20-30 minutes on first install.
+# The Caldera tree (built magma UI, atomic-red-team, Modbus plugin) is copied
+# out of a fresh build of caldera/Dockerfile, so the deb carries the same
+# version as Docker. That image is Debian with Python 3.11, so its Python
+# packages can't run on the deb's Ubuntu 22.04 target; the same versions are
+# installed into a virtualenv built on 22.04 instead.
+#
+# Set IMAGE=<name> to package an existing image instead of building one.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -13,15 +17,73 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 VERSION=$(git -C "$REPO_ROOT" describe --tags --always 2>/dev/null \
     | sed 's/^v//' \
     | sed 's/-\([0-9]*\)-g/+\1+g/')
+: "${VERSION:?could not determine the version from git}"
 echo "Building grfics-caldera version: $VERSION"
 
 PKG_NAME="grfics-caldera_${VERSION}_amd64"
-STAGING="$SCRIPT_DIR/dist/staging/$PKG_NAME"
 DIST="$SCRIPT_DIR/dist"
+STAGING="$DIST/staging/$PKG_NAME"
+
+if [ -z "${IMAGE:-}" ]; then
+    IMAGE=grfics-deb-build/caldera
+    docker build -t "$IMAGE" "$REPO_ROOT/caldera"
+fi
 
 # --- Set up staging directory ---
-rm -rf "$STAGING"
-mkdir -p "$STAGING"
+rm -rf "${SCRIPT_DIR:?}/dist/staging/${PKG_NAME:?}"
+mkdir -p "$STAGING/usr/src/caldera" "$STAGING/opt/grfics/caldera/go"
+
+# --- Caldera tree and Go module cache from the image ---
+# caldera-ot is the leftover clone the Modbus plugin was moved out of. The Go
+# modules let Caldera compile its agents without internet access.
+docker run --rm --entrypoint tar "$IMAGE" \
+    -C /usr/src/app -c --exclude=./caldera-ot --exclude=.git \
+    --exclude=__pycache__ . | tar -x -C "$STAGING/usr/src/caldera"
+docker run --rm --entrypoint tar "$IMAGE" \
+    -C /root/go -c --mode=u+w . | tar -x -C "$STAGING/opt/grfics/caldera/go"
+
+for f in server.py conf/local.yml plugins/magma/dist/index.html \
+         plugins/modbus/hook.py plugins/modbus/payloads/modbus_cli \
+         plugins/atomic/data/atomic-red-team/atomics; do
+    if [ ! -e "$STAGING/usr/src/caldera/$f" ]; then
+        echo "ERROR: $f missing from $IMAGE" >&2
+        exit 1
+    fi
+done
+
+# --- Python virtualenv, built at its final path on the target release ---
+# Pin every package to the image's version, except the few whose release
+# doesn't support 22.04's Python 3.10; pip picks the newest that does.
+docker run --rm -i --entrypoint python3 "$IMAGE" - \
+    > "$DIST/caldera-constraints.txt" <<'PY'
+import sys
+from importlib.metadata import distributions
+from packaging.specifiers import SpecifierSet
+
+for d in distributions(path=[p for p in sys.path if "/usr/local/" in p]):
+    name = d.metadata["Name"]
+    if SpecifierSet(d.metadata["Requires-Python"] or "").contains("3.10.12"):
+        print(f"{name}=={d.version}")
+    else:
+        print(f"not pinning {name} {d.version}: needs a newer Python",
+              file=sys.stderr)
+PY
+docker run --rm \
+    -v "$DIST/caldera-constraints.txt:/constraints.txt:ro" \
+    -v "$REPO_ROOT/caldera:/src:ro" \
+    ubuntu:22.04 bash -c '
+        set -e
+        exec 3>&1 1>&2
+        export DEBIAN_FRONTEND=noninteractive
+        apt-get update -qq
+        apt-get install -y -qq --no-install-recommends \
+            python3-venv python3-dev gcc g++ zlib1g-dev >/dev/null
+        python3 -m venv /opt/grfics/caldera/venv
+        /opt/grfics/caldera/venv/bin/pip install --no-cache-dir \
+            -c /constraints.txt \
+            -r /src/requirements.txt -r /src/plugins/emu/requirements.txt
+        tar -C / -c opt/grfics/caldera/venv >&3
+    ' | tar -x -C "$STAGING"
 
 # --- DEBIAN control files ---
 cp -r "$SCRIPT_DIR/caldera/DEBIAN" "$STAGING/DEBIAN"
@@ -37,39 +99,8 @@ mkdir -p "$STAGING/usr/lib/grfics"
 cp "$SCRIPT_DIR/caldera/usr/lib/grfics/caldera-init.sh" "$STAGING/usr/lib/grfics/"
 chmod 755 "$STAGING/usr/lib/grfics/caldera-init.sh"
 
-# --- GRFICS-specific Caldera assets ---
-ASSETS="$STAGING/opt/grfics/caldera"
-mkdir -p "$ASSETS"
-
-# Caldera local config (API keys, enabled plugins, credentials)
-mkdir -p "$ASSETS/conf"
-cp "$REPO_ROOT/caldera/local.yml" "$ASSETS/conf/local.yml"
-
-# GRFICS adversary definition
-mkdir -p "$ASSETS/adversaries"
-cp "$REPO_ROOT/caldera/ff2effd0-6938-4705-801c-8e4dcbfbf452.yml" \
-   "$ASSETS/adversaries/"
-
-# Modbus discovery ability
-mkdir -p "$ASSETS/abilities"
-cp "$REPO_ROOT/caldera/9360ba0d-46a3-47a1-bbe6-e6c875790500.yml" \
-   "$ASSETS/abilities/"
-
-# Modbus sample facts source
-mkdir -p "$ASSETS/sources"
-cp "$REPO_ROOT/caldera/0033b644-a615-4eff-bcf3-178e9b17adc3.yml" \
-   "$ASSETS/sources/"
-
-# Modbus plugin customisations + pre-compiled payload binary
-mkdir -p "$ASSETS/modbus"
-cp "$REPO_ROOT/caldera/spec.py"         "$ASSETS/modbus/"
-cp "$REPO_ROOT/caldera/modbus_cli.py"   "$ASSETS/modbus/"
-cp "$REPO_ROOT/caldera/modbus_cli"      "$ASSETS/modbus/"
-cp "$REPO_ROOT/caldera/modbus_cli.spec" "$ASSETS/modbus/"
-
 # --- Build ---
-mkdir -p "$DIST"
-dpkg-deb --build --root-owner-group "$STAGING" "$DIST/${PKG_NAME}.deb"
+dpkg-deb -Zzstd -z9 --build --root-owner-group "$STAGING" "$DIST/${PKG_NAME}.deb"
 
 echo ""
 echo "Package built: $DIST/${PKG_NAME}.deb"
