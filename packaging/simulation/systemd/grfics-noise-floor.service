@@ -1,0 +1,13 @@
+# Always running, but quiet until the noise floor is enabled from the dashboard.
+[Unit]
+Description=GRFICSv3 ambient noise-floor scheduler
+After=grfics-simulation.service
+Wants=grfics-simulation.service
+
+[Service]
+ExecStart=/usr/bin/python3 -u /app/noise_floor/scheduler.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

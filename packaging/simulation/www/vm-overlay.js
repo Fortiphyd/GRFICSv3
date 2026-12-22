@@ -15,6 +15,9 @@ document.addEventListener('DOMContentLoaded', function() {
     if (text) text.textContent = 'Docker only';
   });
 
+  var warn = document.getElementById('aboutDockerWarning');
+  if (warn) warn.textContent = 'Only this machine\'s version is shown in VM deployments.';
+
   document.querySelectorAll('.btn[onclick*="openTool"], .small-btn[onclick*="openTool"]')
     .forEach(function(btn) {
       btn.style.opacity = '0.4';

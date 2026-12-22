@@ -37,10 +37,13 @@ cp -r "$SCRIPT_DIR/simulation/DEBIAN" "$STAGING/DEBIAN"
 sed -i "s/^Version:.*/Version: $VERSION/" "$STAGING/DEBIAN/control"
 chmod 755 "$STAGING/DEBIAN/postinst" "$STAGING/DEBIAN/prerm"
 
-# --- Web assets (excluding versions.php — Docker-specific) ---
+# --- Web assets ---
+# versions.php falls back to /etc/grfics-release when there is no Docker socket.
 mkdir -p "$STAGING/var/www/html"
 cp -r "$REPO_ROOT/simulation/web_visualization/." "$STAGING/var/www/html/"
-rm -f "$STAGING/var/www/html/versions.php"
+mkdir -p "$STAGING/etc"
+printf '{"version":"%s","created":"%s"}\n' "$VERSION" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    > "$STAGING/etc/grfics-release"
 
 # Inject VM overlay script before </body>
 sed -i 's|</body>|<script src="/vm-overlay.js"></script></body>|' \
@@ -55,6 +58,11 @@ cp "$BUILD_TMP/simulation" "$STAGING/app/simulation/simulation"
 mkdir -p "$STAGING/app/modbus"
 cp "$REPO_ROOT/simulation/simulation/remote_io/modbus/"* "$STAGING/app/modbus/"
 chmod +x "$STAGING/app/modbus/run_all.sh"
+
+# --- Ambient noise-floor scheduler ---
+# arp_churn.py is not shipped: it creates containers through the Docker API.
+mkdir -p "$STAGING/app/noise_floor"
+cp "$REPO_ROOT/simulation/noise_floor/scheduler.py" "$STAGING/app/noise_floor/"
 
 # --- nginx config ---
 mkdir -p "$STAGING/etc/nginx/sites-available"
