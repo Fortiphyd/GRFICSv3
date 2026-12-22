@@ -1,0 +1,13 @@
+# Does the job Filebeat has in a standard Wazuh install
+[Unit]
+Description=GRFICSv3 Wazuh alerts indexer
+After=grfics-wazuh-setup.service wazuh-manager.service
+Wants=grfics-wazuh-setup.service
+
+[Service]
+ExecStart=/usr/bin/python3 -u /usr/lib/grfics/alerts-indexer.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
