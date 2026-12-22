@@ -1,8 +1,12 @@
 #!/bin/bash
 set -e
 
+systemctl stop grfics-hmi-seed.service 2>/dev/null || true
+systemctl stop grfics-hmi-beacon.service 2>/dev/null || true
 systemctl stop grfics-tomcat.service 2>/dev/null || true
 systemctl stop grfics-hmi-init.service 2>/dev/null || true
 
+systemctl disable grfics-hmi-seed.service 2>/dev/null || true
+systemctl disable grfics-hmi-beacon.service 2>/dev/null || true
 systemctl disable grfics-tomcat.service 2>/dev/null || true
 systemctl disable grfics-hmi-init.service 2>/dev/null || true

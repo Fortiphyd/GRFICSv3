@@ -34,15 +34,6 @@ mariadb -uscada -pscada scadalts <<-EOSQL
   WHERE NOT EXISTS (SELECT 1 FROM users WHERE username='admin');
 EOSQL
 
-VIEW_COUNT=$(mariadb -uscada -pscada scadalts -N -B -e "SELECT COUNT(*) FROM mangoViews;" 2>/dev/null || echo 0)
-if [ "$VIEW_COUNT" -eq 0 ] && [ -f /opt/grfics/hmi/seed_project_data.sql ]; then
-  echo "[*] Seeding project data..."
-  mariadb -uscada -pscada scadalts < /opt/grfics/hmi/seed_project_data.sql
-  echo "[*] Project import complete."
-else
-  echo "[*] Skipping project seed (views table already has entries)."
-fi
-
 ip route add 192.168.95.0/24 via 192.168.90.200 2>/dev/null || true
 
 exit 0

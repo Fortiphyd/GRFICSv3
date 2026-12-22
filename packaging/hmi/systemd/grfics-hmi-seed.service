@@ -1,0 +1,15 @@
+[Unit]
+Description=GRFICSv3 HMI project seed
+After=grfics-tomcat.service
+# Wants, not Requires: the script restarts Tomcat, and Requires would stop
+# this unit along with it.
+Wants=grfics-tomcat.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/grfics/hmi-seed.sh
+TimeoutStartSec=15min
+
+[Install]
+WantedBy=multi-user.target
