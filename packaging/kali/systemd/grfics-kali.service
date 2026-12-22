@@ -1,0 +1,11 @@
+[Unit]
+Description=GRFICSv3 attacker desktop (noVNC) and cyber-inject services
+After=grfics-kali-init.service
+Requires=grfics-kali-init.service
+
+[Service]
+ExecStart=/usr/bin/supervisord -n -c /etc/grfics/kali-supervisord.conf
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

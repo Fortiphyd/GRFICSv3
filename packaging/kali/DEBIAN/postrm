@@ -1,0 +1,8 @@
+#!/bin/bash
+set -e
+
+if [ "$1" = "remove" ]; then
+    for f in /usr/bin/xflock4 /usr/bin/xfce4-screensaver-command; do
+        dpkg-divert --package grfics-kali --remove --rename --divert "$f.real" "$f"
+    done
+fi

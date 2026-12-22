@@ -1,0 +1,10 @@
+#!/bin/bash
+set -e
+
+systemctl stop grfics-kali.service 2>/dev/null || true
+systemctl stop grfics-kali-init.service 2>/dev/null || true
+
+if [ "$1" = "remove" ]; then
+    systemctl disable grfics-kali.service 2>/dev/null || true
+    systemctl disable grfics-kali-init.service 2>/dev/null || true
+fi

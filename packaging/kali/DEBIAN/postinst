@@ -1,0 +1,16 @@
+#!/bin/bash
+set -e
+
+if ! id kali &>/dev/null; then
+    useradd -m -s /bin/bash kali
+    echo "kali:kali" | chpasswd
+    usermod -aG sudo kali
+fi
+
+# -n: keep existing desktop settings
+cp -rn /opt/grfics/kali/home/. /home/kali/
+chown -R kali: /home/kali/.config
+
+systemctl daemon-reload
+systemctl enable grfics-kali-init.service grfics-kali.service
+systemctl restart grfics-kali-init.service grfics-kali.service
