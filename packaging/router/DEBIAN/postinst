@@ -92,7 +92,7 @@ if [ -t 0 ] && [ -t 1 ]; then
             esac
         fi
     fi
-else
+elif [ -z "$LAN_IFACE" ] || [ -z "$DMZ_IFACE" ]; then
     echo "grfics-router: non-interactive install — LAN/DMZ interfaces not auto-assigned." >&2
     echo "grfics-router: bind them under Settings > Interfaces in the web UI." >&2
 fi

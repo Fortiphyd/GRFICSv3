@@ -23,3 +23,7 @@ systemctl enable --now grfics-hmi-beacon.service
 # Follow it with: journalctl -fu grfics-hmi-seed
 systemctl enable grfics-hmi-seed.service
 systemctl start --no-block grfics-hmi-seed.service
+
+# Reconnects the HMI if it came up before the PLC
+systemctl enable grfics-hmi-wait-plc.service
+systemctl start --no-block grfics-hmi-wait-plc.service

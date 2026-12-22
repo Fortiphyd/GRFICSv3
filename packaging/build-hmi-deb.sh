@@ -94,8 +94,9 @@ cp "$REPO_ROOT/scadalts/cyber_injects/beacon_client.py" "$STAGING/opt/cyber_inje
 # --- Init scripts ---
 mkdir -p "$STAGING/usr/lib/grfics"
 cp "$SCRIPT_DIR/hmi/usr/lib/grfics/hmi-init.sh" \
-   "$SCRIPT_DIR/hmi/usr/lib/grfics/hmi-seed.sh" "$STAGING/usr/lib/grfics/"
-chmod 755 "$STAGING/usr/lib/grfics/hmi-init.sh" "$STAGING/usr/lib/grfics/hmi-seed.sh"
+   "$SCRIPT_DIR/hmi/usr/lib/grfics/hmi-seed.sh" \
+   "$SCRIPT_DIR/hmi/usr/lib/grfics/hmi-wait-plc.sh" "$STAGING/usr/lib/grfics/"
+chmod 755 "$STAGING/usr/lib/grfics/"hmi-*.sh
 
 # --- Systemd units ---
 mkdir -p "$STAGING/lib/systemd/system"
