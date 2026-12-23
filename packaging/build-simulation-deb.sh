@@ -64,7 +64,7 @@ cp "$REPO_ROOT/simulation/simulation/remote_io/modbus/"* "$STAGING/app/modbus/"
 chmod +x "$STAGING/app/modbus/run_all.sh"
 
 # --- Ambient noise-floor scheduler ---
-# arp_churn.py is not shipped: it creates containers through the Docker API.
+# arp_churn.py ships in the HMI package instead, which is on the DMZ.
 mkdir -p "$STAGING/app/noise_floor"
 cp "$REPO_ROOT/simulation/noise_floor/scheduler.py" "$STAGING/app/noise_floor/"
 

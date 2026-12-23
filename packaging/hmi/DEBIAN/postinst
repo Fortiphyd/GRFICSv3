@@ -18,6 +18,8 @@ systemctl enable --now mariadb
 systemctl enable --now grfics-hmi-init.service
 systemctl enable --now grfics-tomcat.service
 systemctl enable --now grfics-hmi-beacon.service
+systemctl enable grfics-hmi-visiting-device.service
+systemctl restart grfics-hmi-visiting-device.service
 
 # Seeding waits for ScadaLTS to finish its first start, so don't hold up apt.
 # Follow it with: journalctl -fu grfics-hmi-seed

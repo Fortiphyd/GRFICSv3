@@ -1,0 +1,14 @@
+# Always running, but quiet until the noise floor is enabled from the dashboard.
+# Runs here because the HMI is on the DMZ in every deployment.
+[Unit]
+Description=GRFICSv3 visiting device on the DMZ (background noise)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 -u /usr/lib/grfics/visiting-device.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
