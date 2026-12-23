@@ -11,6 +11,12 @@ VERSION=$(git -C "$REPO_ROOT" describe --tags --always 2>/dev/null \
     | sed 's/-\([0-9]*\)-g/+\1+g/')
 echo "Building grfics-simulation version: $VERSION"
 
+# Without Git LFS, the 3D plant view is only small text placeholders
+if grep -lq "^version https://git-lfs" "$REPO_ROOT"/simulation/web_visualization/Build/*.unityweb; then
+    echo "ERROR: 3D plant files are missing. Install git-lfs, then run: git lfs pull" >&2
+    exit 1
+fi
+
 PKG_NAME="grfics-simulation_${VERSION}_amd64"
 STAGING="$SCRIPT_DIR/dist/staging/$PKG_NAME"
 DIST="$SCRIPT_DIR/dist"

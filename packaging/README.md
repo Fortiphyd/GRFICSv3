@@ -6,7 +6,7 @@ How to use this guide:
 
 - **VirtualBox:** read steps 1 to 4 for the overview, and use the [VirtualBox](#virtualbox) section for the exact settings.
 - **Other hypervisors or physical machines:** follow steps 1 to 4, then check [Other hypervisors](#other-hypervisors).
-- **incus containers:** build the packages (step 1), then go to [incus](#incus).
+- **incus containers:** get the packages (step 1), then go to [incus](#incus).
 
 ## The machines
 
@@ -36,9 +36,13 @@ Create three networks:
 
 The ICS and DMZ networks must be isolated from each other and from your own network, with no DHCP server. Only the router connects them.
 
-## 1. Build the packages
+## 1. Get the packages
 
-On an Ubuntu 22.04 machine, clone this repository with its tags. Each script lists what it needs at the top.
+Releases after v1.3.4 have the packages attached: download the ones you need from the [Releases page](https://github.com/Fortiphyd/GRFICSv3/releases). For incus, put them in `packaging/dist/`.
+
+To build them yourself instead:
+
+On an Ubuntu 22.04 machine, install `git-lfs` and clone this repository with its tags. Each script lists what it needs at the top.
 
 ```bash
 cd packaging

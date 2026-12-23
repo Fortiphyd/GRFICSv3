@@ -1,0 +1,137 @@
+name: Build Debian Packages
+
+# Builds the packages described in packaging/README.md. Publishing a release
+# attaches them to it. A manual run does the same for an existing release if
+# given its tag, and otherwise only checks that everything builds.
+
+on:
+  release:
+    types: [ published ]
+  pull_request:
+    paths:
+      - 'packaging/**'
+      - '!packaging/**.md'
+      - '.github/workflows/deb-packages.yml'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and attach to, e.g. v1.4.0 (empty: only test the build)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deb-packages-${{ inputs.tag || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write   # to attach the packages to the release
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    strategy:
+      # One failed package shouldn't stop the others from being published
+      fail-fast: false
+      matrix:
+        include:
+          - name: router
+          # These two compile programs against the target's libraries, so they
+          # are built inside an Ubuntu 22.04 container
+          - name: simulation
+            build_deps: build-essential libjsoncpp-dev liblapacke-dev
+          - name: plc
+            build_deps: >-
+              build-essential pkg-config cmake bison flex autoconf automake
+              libtool make sqlite3 curl python3 python3-venv python3-pip rsync
+          - name: hmi
+          - name: ews
+            large: true
+          - name: caldera
+            large: true
+          - name: kali
+            target: kalilinux/kali-rolling
+          - name: zeek
+          - name: wazuh
+            scripts: wazuh-repo wazuh wazuh-agent
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+          # The version comes from the tags
+          fetch-depth: 0
+          persist-credentials: false
+          # The 3D plant view
+          lfs: true
+
+      # The Docker images these are built from nearly fill the runner's disk
+      - name: Free disk space
+        if: matrix.large
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Build
+        env:
+          SCRIPTS: ${{ matrix.scripts || matrix.name }}
+          BUILD_DEPS: ${{ matrix.build_deps }}
+        run: |
+          set -euo pipefail
+          build() {
+            if [ -z "$BUILD_DEPS" ]; then
+              "./packaging/build-$1-deb.sh"
+            else
+              docker run --rm -v "$PWD:/src" -w /src -e BUILD_DEPS ubuntu:22.04 bash -c '
+                set -e
+                export DEBIAN_FRONTEND=noninteractive
+                apt-get update -qq
+                apt-get install -y -qq git dpkg-dev $BUILD_DEPS >/dev/null
+                # Without this git refuses the mounted checkout, which has
+                # another owner, and the package gets no version
+                git config --global --add safe.directory /src
+                "./packaging/build-$1-deb.sh"' build "$1"
+            fi
+          }
+          for s in $SCRIPTS; do
+            # Upstream package hosts fail now and then; see docker-image.yml
+            for attempt in 1 2 3; do
+              build "$s" && break
+              [ "$attempt" = 3 ] && { echo "::error::$s failed 3 times"; exit 1; }
+              echo "::warning::$s attempt $attempt failed; retrying in 60s"
+              sleep 60
+            done
+          done
+          ls -l packaging/dist/*.deb
+
+      # Simulated install: a dependency the target doesn't have fails here
+      - name: Check that the packages can be installed
+        env:
+          TARGET: ${{ matrix.target || 'ubuntu:22.04' }}
+        run: |
+          docker run --rm -v "$PWD/packaging/dist:/dist:ro" "$TARGET" bash -c '
+            set -e
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq
+            # Wazuh itself comes from the repository this package adds
+            if ls /dist/grfics-wazuh-repo_*.deb >/dev/null 2>&1; then
+              apt-get install -y -qq /dist/grfics-wazuh-repo_*.deb >/dev/null
+              apt-get update -qq
+            fi
+            for deb in /dist/*.deb; do
+              version=$(dpkg-deb -f "$deb" Version)
+              case "$version" in [0-9]*.*) ;; *) echo "bad version: $version"; exit 1;; esac
+              apt-get install -s --no-install-recommends "$deb" >/dev/null
+              echo "ok: $(basename "$deb")"
+            done'
+
+      - name: Attach to the release
+        if: env.RELEASE_TAG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload "$RELEASE_TAG" packaging/dist/*.deb --clobber
