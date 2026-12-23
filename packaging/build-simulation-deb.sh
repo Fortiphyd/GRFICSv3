@@ -50,6 +50,10 @@ sed -i 's|</body>|<script src="/vm-overlay.js"></script></body>|' \
     "$STAGING/var/www/html/index.html"
 cp "$SCRIPT_DIR/simulation/www/vm-overlay.js" "$STAGING/var/www/html/"
 
+# --- Tool addresses for the dashboard's links ---
+mkdir -p "$STAGING/etc/grfics"
+cp "$SCRIPT_DIR/simulation/etc/grfics/dashboard-links.json" "$STAGING/etc/grfics/"
+
 # --- Simulation binary ---
 mkdir -p "$STAGING/app/simulation"
 cp "$BUILD_TMP/simulation" "$STAGING/app/simulation/simulation"
@@ -81,7 +85,7 @@ chmod 755 "$STAGING/usr/lib/grfics/simulation-init.sh"
 
 # --- Build ---
 mkdir -p "$DIST"
-dpkg-deb --build --root-owner-group "$STAGING" "$DIST/${PKG_NAME}.deb"
+dpkg-deb -Zzstd -z9 --build --root-owner-group "$STAGING" "$DIST/${PKG_NAME}.deb"
 
 echo ""
 echo "Package built: $DIST/${PKG_NAME}.deb"
