@@ -10,6 +10,7 @@ import subprocess
 import sys
 
 CONF = "/var/ossec/etc/ossec.conf"
+INTERNAL = "/var/ossec/etc/local_internal_options.conf"
 MANAGER = "192.168.90.20"
 BEGIN, END = "<!-- GRFICS begin -->", "<!-- GRFICS end -->"
 
@@ -69,4 +70,13 @@ if extra:
 
 with open(CONF, "w") as f:
     f.write(txt)
+# Zeek logs far more than the rest; see zeek/Dockerfile for both values
+if name == "zeek":
+    with open(INTERNAL) as f:
+        opts = [l for l in f if not l.startswith(
+            ("logcollector.queue_size=", "logcollector.vcheck_files="))]
+    with open(INTERNAL, "w") as f:
+        f.writelines(opts)
+        f.write("logcollector.queue_size=16384\nlogcollector.vcheck_files=5\n")
+
 print(f"grfics-wazuh-agent: configured as '{name}', manager {MANAGER}")

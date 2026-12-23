@@ -1,0 +1,12 @@
+[Unit]
+Description=GRFICSv3 Zeek capture interface
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/grfics/zeek-mirror.sh
+
+[Install]
+WantedBy=multi-user.target

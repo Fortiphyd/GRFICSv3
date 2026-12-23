@@ -1,0 +1,12 @@
+# Waits by itself until mirror0 exists
+[Unit]
+Description=GRFICSv3 Zeek network sensor
+After=grfics-zeek-mirror.service
+
+[Service]
+ExecStart=/usr/lib/grfics/zeek-start.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

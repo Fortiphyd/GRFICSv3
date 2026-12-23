@@ -1,0 +1,9 @@
+#!/bin/bash
+set -e
+
+systemctl stop grfics-zeek.service grfics-zeek-mirror.service 2>/dev/null || true
+
+if [ "$1" = "remove" ]; then
+    systemctl disable grfics-zeek.service grfics-zeek-mirror.service 2>/dev/null || true
+    ip link del mirror0 2>/dev/null || true
+fi

@@ -1,0 +1,4 @@
+# Interfaces that receive a copy of the ICS and DMZ traffic (hypervisor port
+# mirroring, or packaging/incus/enable-mirror.sh), separated by spaces.
+# Empty: use every Ethernet interface that has no IPv4 address.
+CAPTURE_IFACES=""
