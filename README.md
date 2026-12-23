@@ -176,6 +176,10 @@ docker compose logs -f
 Then open your browser and visit **[http://localhost](http://localhost)** —
 you should see the 3D chemical plant simulation come to life.
 
+### 📦 Option C: Install without Docker
+
+Every machine is also available as a Debian package, for VMs, physical machines or incus containers. See [packaging/README.md](packaging/README.md).
+
 ---
 
 # 🗞 Using GRFICS
