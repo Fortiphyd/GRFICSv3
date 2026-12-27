@@ -3,10 +3,17 @@
 [![Build and Push Multi-Arch Docker Images](https://github.com/Fortiphyd/GRFICSv3/actions/workflows/docker-image.yml/badge.svg)](https://github.com/Fortiphyd/GRFICSv3/actions/workflows/docker-image.yml)
 [![License: GPLv3](https://img.shields.io/github/license/Fortiphyd/GRFICSv3)](LICENSE)
 
-> **GRFICSv3** is a fully containerized OT / ICS cyber-physical security lab that simulates a industrial chemical plant.
+> **GRFICSv3** is a fully containerized OT / ICS cyber-physical security lab that simulates an industrial chemical plant.
 > It brings together realistic process dynamics, industrial protocols, engineering tools, and attacker infrastructure all inside Docker.
 >
 > Use it to explore **ICS / OT security**, practice **incident response**, or develop and test **defensive and offensive tools** in a safe, hands-on environment.
+
+> ⚠️ **Run this lab isolated.** GRFICSv3 intentionally includes vulnerable
+> services and publishes container ports on all host interfaces by default
+> (`docker-compose.yml`). Run it only on a host-only / isolated network or
+> behind a firewall that blocks inbound access from untrusted networks.
+> Never expose it directly to the internet or a production OT network.
+> See [SECURITY.md](SECURITY.md) for scope and reporting.
 
 <p align="center">
   <img src="/images/dashboard.png" alt="OT security lab dashboard" width="700">
