@@ -1,0 +1,9 @@
+#!/bin/bash
+set -e
+
+systemctl daemon-reload
+systemctl enable grfics-zeek-mirror.service grfics-zeek.service
+if ! systemctl restart grfics-zeek-mirror.service; then
+    echo "grfics-zeek: no mirrored traffic yet; see /etc/default/grfics-zeek" >&2
+fi
+systemctl restart grfics-zeek.service

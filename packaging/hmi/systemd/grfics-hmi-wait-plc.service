@@ -1,0 +1,11 @@
+[Unit]
+Description=GRFICSv3 HMI wait for PLC
+# After the seed, so a restart can't interrupt ScadaLTS's database migrations.
+After=grfics-tomcat.service grfics-hmi-seed.service
+Wants=grfics-tomcat.service
+
+[Service]
+ExecStart=/usr/lib/grfics/hmi-wait-plc.sh
+
+[Install]
+WantedBy=multi-user.target

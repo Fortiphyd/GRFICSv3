@@ -1,0 +1,14 @@
+[Unit]
+Description=GRFICSv3 Wazuh indexer setup
+After=wazuh-indexer.service
+Wants=wazuh-indexer.service
+Before=wazuh-dashboard.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/grfics/wazuh-setup.sh
+TimeoutStartSec=15min
+
+[Install]
+WantedBy=multi-user.target

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build dependencies (must be installed on build machine):
-#   apt install build-essential cmake bison flex autoconf automake libtool
-#               make git sqlite3 curl python3 python3-venv
+#   apt install build-essential pkg-config cmake bison flex autoconf automake libtool
+#               make git sqlite3 curl python3 python3-venv python3-pip rsync
 #
 # IMPORTANT: This script compiles OpenPLC from source. It writes to /workdir/
 # (a path hardcoded inside background_installer.sh) and installs shared
@@ -51,12 +51,21 @@ cp "$REPO_ROOT/plc/active_program" "$BUILD_DIR/webserver/active_program"
 cp "$REPO_ROOT/plc/active_program" "$BUILD_DIR/webserver/active_program_default"
 mkdir -p "$BUILD_DIR/webserver/st_files_default"
 cp -r "$REPO_ROOT/plc/st_files/." "$BUILD_DIR/webserver/st_files_default/"
-cp -r "$REPO_ROOT/plc/st_files"   "$BUILD_DIR/webserver/st_files"
+# webserver/st_files already exists: copy the contents, not the directory
+cp -r "$REPO_ROOT/plc/st_files/." "$BUILD_DIR/webserver/st_files/"
 
 # --- Run OpenPLC installer (docker mode: no systemd, no sudo wrapper) ---
 echo "Running OpenPLC installer (this takes several minutes)..."
 cd "$BUILD_DIR"
+# install.sh pipes the installer through tee, so its exit status says nothing.
+# Drop any prebuilt binaries first, then require freshly built ones.
+BUILT_FILES="webserver/iec2c webserver/st_optimizer
+             webserver/core/glue_generator webserver/core/openplc"
+rm -f $BUILT_FILES
 ./install.sh docker
+for f in $BUILT_FILES; do
+    [ -x "$f" ] || { echo "ERROR: OpenPLC build did not produce $f" >&2; exit 1; }
+done
 echo "OpenPLC installation complete."
 
 # --- Set up staging directory ---
@@ -85,13 +94,20 @@ exec /opt/openplc/.venv/bin/python3 webserver.py
 EOF
 chmod 755 "$STAGING/opt/openplc/start_openplc.sh"
 
-# --- Bundle system libraries (not in Ubuntu 22.04 apt repos) ---
-echo "Bundling shared libraries..."
-mkdir -p "$STAGING/usr/local/lib"
-cp /usr/local/lib/libmodbus.so*  "$STAGING/usr/local/lib/" 2>/dev/null || true
-cp /usr/local/lib/libsnap7.so*   "$STAGING/usr/local/lib/" 2>/dev/null || true
-find /usr/local/lib -maxdepth 1 -name 'libdnp3*.so*' \
-    -exec cp {} "$STAGING/usr/local/lib/" \; 2>/dev/null || true
+# --- Bundle libraries and headers built by the installer ---
+# Headers and pkg-config data are needed at runtime too: OpenPLC recompiles
+# the PLC program on the target whenever a new one is uploaded.
+echo "Bundling libraries and headers..."
+mkdir -p "$STAGING/usr/local/lib/pkgconfig" "$STAGING/usr/local/include"
+for lib in modbus opendnp3 asiodnp3 asiopal openpal; do
+    cp -a /usr/local/lib/lib$lib.so* "$STAGING/usr/local/lib/"
+done
+# Snap7's makefile installs to /usr/lib
+cp -a /usr/lib/libsnap7.so "$STAGING/usr/local/lib/"
+cp -a /usr/local/lib/pkgconfig/libmodbus.pc "$STAGING/usr/local/lib/pkgconfig/"
+for inc in modbus opendnp3 asiodnp3 asiopal openpal; do
+    cp -a "/usr/local/include/$inc" "$STAGING/usr/local/include/"
+done
 
 # --- ldconfig conf so the bundled libs are found at runtime ---
 mkdir -p "$STAGING/etc/ld.so.conf.d"

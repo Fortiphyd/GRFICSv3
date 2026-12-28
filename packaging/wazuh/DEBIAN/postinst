@@ -1,0 +1,49 @@
+#!/bin/bash
+set -e
+
+SHARE=/usr/share/grfics/wazuh
+
+# --- Certificates: generated once per install, all on this machine ---
+if [ ! -f /etc/wazuh-indexer/certs/indexer.pem ]; then
+    CERTS=$(mktemp -d)
+    cp "$SHARE/config.yml" "$SHARE/wazuh-certs-tool.sh" "$CERTS/"
+    (cd "$CERTS" && bash ./wazuh-certs-tool.sh -A)
+    C="$CERTS/wazuh-certificates"
+    mkdir -p /etc/wazuh-indexer/certs /etc/wazuh-dashboard/certs
+    cp "$C/root-ca.pem" "$C/admin.pem" "$C/admin-key.pem" /etc/wazuh-indexer/certs/
+    cp "$C/wazuh.pem"     /etc/wazuh-indexer/certs/indexer.pem
+    cp "$C/wazuh-key.pem" /etc/wazuh-indexer/certs/indexer-key.pem
+    cp "$C/root-ca.pem" "$C/wazuh-dashboard.pem" "$C/wazuh-dashboard-key.pem" \
+       /etc/wazuh-dashboard/certs/
+    rm -r "$CERTS"
+fi
+chown -R wazuh-indexer:wazuh-indexer     /etc/wazuh-indexer/certs
+chown -R wazuh-dashboard:wazuh-dashboard /etc/wazuh-dashboard/certs
+
+# --- Configuration ---
+install -o wazuh-indexer -g wazuh-indexer -m 660 \
+    "$SHARE/opensearch.yml" /etc/wazuh-indexer/opensearch.yml
+install -o wazuh-dashboard -g wazuh-dashboard -m 640 \
+    "$SHARE/opensearch_dashboards.yml" /etc/wazuh-dashboard/opensearch_dashboards.yml
+# On a first start the dashboard creates its index while the indexer is still
+# busy. If that takes longer than the default 30 s, it retries, finds its own
+# half-made index and waits forever for "another instance" to finish.
+printf '\n# Added by grfics-wazuh\nopensearch.requestTimeout: 180000\n' \
+    >> /etc/wazuh-dashboard/opensearch_dashboards.yml
+install -o wazuh -g wazuh -m 660 \
+    "$SHARE/local_rules.xml" /var/ossec/etc/rules/local_rules.xml
+install -o wazuh -g wazuh -m 660 \
+    "$SHARE/local_decoder.xml" /var/ossec/etc/decoders/local_decoder.xml
+/usr/lib/grfics/wazuh-manager-configure.py
+
+echo admin | /var/ossec/bin/wazuh-keystore -f indexer -k username
+echo admin | /var/ossec/bin/wazuh-keystore -f indexer -k password
+
+systemctl daemon-reload
+systemctl enable wazuh-indexer.service wazuh-manager.service wazuh-dashboard.service \
+    grfics-wazuh-init.service grfics-wazuh-setup.service grfics-wazuh-indexer.service
+# The indexer takes a minute or so to come up; don't hold up apt for it
+systemctl restart --no-block grfics-wazuh-init.service wazuh-indexer.service \
+    wazuh-manager.service grfics-wazuh-setup.service wazuh-dashboard.service \
+    grfics-wazuh-indexer.service
+echo "Wazuh is starting; the dashboard will be at http://<this machine>:5601 in a few minutes."

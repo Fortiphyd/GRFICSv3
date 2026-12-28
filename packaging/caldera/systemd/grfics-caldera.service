@@ -3,10 +3,15 @@ Description=GRFICSv3 Caldera C2 server
 After=grfics-caldera-init.service network-online.target
 Requires=grfics-caldera-init.service
 
+# No --insecure: that makes Caldera ignore conf/local.yml, which holds the
+# GRFICS logins and enables the Modbus plugin.
 [Service]
 WorkingDirectory=/usr/src/caldera
-ExecStart=/usr/bin/python3 server.py --insecure
-Environment=PATH=/usr/local/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart=/opt/grfics/caldera/venv/bin/python3 server.py
+Environment=HOME=/root
+Environment=GOPATH=/opt/grfics/caldera/go
+Environment=PATH=/opt/grfics/caldera/venv/bin:/usr/lib/go-1.21/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+KillSignal=SIGINT
 Restart=on-failure
 
 [Install]

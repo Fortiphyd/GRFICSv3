@@ -1,0 +1,9 @@
+#!/bin/bash
+set -e
+
+/usr/lib/grfics/wazuh-agent-configure.py
+
+systemctl daemon-reload
+systemctl enable wazuh-agent.service
+# The agent keeps retrying until the manager is reachable
+systemctl restart wazuh-agent.service || true

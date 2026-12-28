@@ -10,6 +10,11 @@ server {
         try_files $uri $uri/ =404;
     }
 
+    # Tool addresses for the dashboard's links
+    location = /dashboard-links.json {
+        alias /etc/grfics/dashboard-links.json;
+    }
+
     location ~ \.php$ {
         include snippets/fastcgi-php.conf;
         fastcgi_pass unix:/run/php/php8.1-fpm.sock;

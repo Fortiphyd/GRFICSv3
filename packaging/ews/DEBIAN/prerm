@@ -4,5 +4,8 @@ set -e
 systemctl stop grfics-ews.service 2>/dev/null || true
 systemctl stop grfics-ews-init.service 2>/dev/null || true
 
-systemctl disable grfics-ews.service 2>/dev/null || true
-systemctl disable grfics-ews-init.service 2>/dev/null || true
+if [ "$1" = "remove" ]; then
+    systemctl disable grfics-ews.service 2>/dev/null || true
+    systemctl disable grfics-ews-init.service 2>/dev/null || true
+    update-alternatives --remove x-www-browser /usr/bin/firefox || true
+fi

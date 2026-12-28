@@ -1,0 +1,9 @@
+Package: grfics-wazuh
+Version: 1.3
+Architecture: all
+Maintainer: Fortiphyd Logic <info@fortiphyd.com>
+Description: GRFICSv3 OT lab SIEM (Wazuh indexer, manager and dashboard)
+ GRFICS configuration, rules and decoders on top of Wazuh's own packages.
+ Needs Wazuh's repository: install grfics-wazuh-repo and run "apt update" first.
+Depends: wazuh-indexer (= 4.14.4-1), wazuh-manager (= 4.14.4-1),
+ wazuh-dashboard (= 4.14.4-1), curl, openssl, python3, iproute2

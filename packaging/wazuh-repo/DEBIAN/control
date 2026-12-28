@@ -1,0 +1,8 @@
+Package: grfics-wazuh-repo
+Version: 1.3
+Architecture: all
+Maintainer: Fortiphyd Logic <info@fortiphyd.com>
+Description: GRFICSv3 OT lab: Wazuh package repository, pinned to the lab's version
+ Install this first and run "apt update"; grfics-wazuh and
+ grfics-wazuh-agent then get Wazuh itself from this repository.
+Depends: ca-certificates
