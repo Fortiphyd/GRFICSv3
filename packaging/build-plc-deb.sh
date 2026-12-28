@@ -75,7 +75,7 @@ mkdir -p "$STAGING"
 # --- DEBIAN control files ---
 cp -r "$SCRIPT_DIR/plc/DEBIAN" "$STAGING/DEBIAN"
 sed -i "s/^Version:.*/Version: $VERSION/" "$STAGING/DEBIAN/control"
-chmod 755 "$STAGING/DEBIAN/postinst" "$STAGING/DEBIAN/prerm"
+chmod 755 "$STAGING/DEBIAN/postinst" "$STAGING/DEBIAN/prerm" "$STAGING/DEBIAN/postrm"
 
 # --- Copy compiled OpenPLC tree (excluding .venv and utils source) ---
 echo "Copying compiled OpenPLC to staging..."
@@ -85,6 +85,14 @@ rsync -a \
     --exclude='utils' \
     --exclude='swapfile' \
     "$BUILD_DIR/" "$STAGING/opt/openplc/"
+
+# These change when programs are uploaded or settings edited. Ship only the
+# defaults; postinst puts them in place without overwriting edited ones.
+DEFAULTS="$STAGING/usr/share/grfics/plc"
+mkdir -p "$DEFAULTS"
+for f in openplc.db active_program mbconfig.cfg st_files; do
+    mv "$STAGING/opt/openplc/webserver/$f" "$DEFAULTS/$f"
+done
 
 # Replace the Docker-specific start script with the VM version
 cat > "$STAGING/opt/openplc/start_openplc.sh" <<'EOF'

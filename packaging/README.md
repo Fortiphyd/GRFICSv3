@@ -386,6 +386,10 @@ incus exec kali -- systemctl disable NetworkManager-wait-online.service systemd-
 
 ## Updating and removing
 
-Install a newer package the same way. Your settings and student files are kept.
+Install a newer package the same way. Settings, uploaded PLC programs and student files are kept.
 
-To remove one, run `sudo apt remove grfics-hmi`, for example.
+If a new release changes a default file that you edited, such as the Wazuh rules, `apt` asks which version to use. Choose to keep yours if you're not sure; the new one is saved next to it, ending in `.ucf-dist` or `.dpkg-dist`. With `DEBIAN_FRONTEND=noninteractive`, add `-o Dpkg::Options::=--force-confold` to always keep yours.
+
+The HMI's screens and data points are only loaded on the first install, so an update doesn't change them.
+
+To remove one, run `sudo apt remove grfics-hmi`, for example. `apt purge` also deletes the PLC's programs or Caldera's data.

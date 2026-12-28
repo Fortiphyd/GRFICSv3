@@ -4,4 +4,4 @@ Architecture: amd64
 Maintainer: Fortiphyd Logic <info@fortiphyd.com>
 Description: GRFICSv3 OT lab Caldera C2 server with MITRE caldera-ot modbus plugin
 Depends: python3 (>= 3.10), python3 (<< 3.11), golang-1.21-go, gcc, mingw-w64,
- git, curl, unzip, zlib1g, iproute2, ca-certificates
+ git, curl, unzip, zlib1g, iproute2, ca-certificates, ucf

@@ -1,0 +1,12 @@
+#!/bin/bash
+set -e
+
+if [ "$1" = "purge" ]; then
+    if command -v ucf >/dev/null; then
+        for f in $(ucfq -w grfics-plc 2>/dev/null | cut -d: -f1); do
+            ucf --purge "$f"
+            ucfr --purge grfics-plc "$f"
+        done
+    fi
+    rm -rf /opt/openplc
+fi

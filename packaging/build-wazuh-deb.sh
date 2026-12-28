@@ -28,7 +28,7 @@ mkdir -p "$SHARE" "$STAGING/usr/lib/grfics" "$STAGING/lib/systemd/system"
 cp -r "$SCRIPT_DIR/wazuh/DEBIAN" "$STAGING/DEBIAN"
 sed -i -e "s/^Version:.*/Version: $VERSION/" \
        -e "s/(= [0-9.]*-[0-9]*)/(= $WAZUH_VERSION)/g" "$STAGING/DEBIAN/control"
-chmod 755 "$STAGING/DEBIAN/postinst" "$STAGING/DEBIAN/prerm"
+chmod 755 "$STAGING/DEBIAN/postinst" "$STAGING/DEBIAN/prerm" "$STAGING/DEBIAN/postrm"
 
 # --- Configuration, rules and decoders shared with Docker ---
 cp "$REPO_ROOT"/wazuh/{config.yml,opensearch.yml,opensearch_dashboards.yml,local_rules.xml,local_decoder.xml} "$SHARE/"

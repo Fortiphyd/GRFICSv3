@@ -51,6 +51,14 @@ for f in server.py conf/local.yml plugins/magma/dist/index.html \
     fi
 done
 
+# Caldera and its users change these. Ship only the defaults; postinst puts
+# them in place without overwriting edited ones.
+DEFAULTS="$STAGING/usr/share/grfics/caldera"
+mkdir -p "$DEFAULTS"
+for f in local agents payloads; do
+    mv "$STAGING/usr/src/caldera/conf/$f.yml" "$DEFAULTS/$f.yml"
+done
+
 # --- Python virtualenv, built at its final path on the target release ---
 # Pin every package to the image's version, except the few whose release
 # doesn't support 22.04's Python 3.10; pip picks the newest that does.
@@ -88,7 +96,7 @@ docker run --rm \
 # --- DEBIAN control files ---
 cp -r "$SCRIPT_DIR/caldera/DEBIAN" "$STAGING/DEBIAN"
 sed -i "s/^Version:.*/Version: $VERSION/" "$STAGING/DEBIAN/control"
-chmod 755 "$STAGING/DEBIAN/postinst" "$STAGING/DEBIAN/prerm"
+chmod 755 "$STAGING/DEBIAN/postinst" "$STAGING/DEBIAN/prerm" "$STAGING/DEBIAN/postrm"
 
 # --- Systemd units ---
 mkdir -p "$STAGING/lib/systemd/system"

@@ -7,6 +7,42 @@ python3 -m venv /opt/openplc/.venv
 /opt/openplc/.venv/bin/pip install --quiet \
     flask==2.3.3 werkzeug==2.3.7 flask-login==0.6.2 pyserial pymodbus==2.5.3
 
+# --- Programs and settings: ucf keeps the ones that were edited ---
+DEFAULTS=/usr/share/grfics/plc
+export UCF_FORCE_CONFFMISS=1
+cd /opt/openplc/webserver
+mkdir -p st_files
+for f in openplc.db active_program mbconfig.cfg; do
+    ucf "$DEFAULTS/$f" "$PWD/$f"
+    ucfr grfics-plc "$PWD/$f"
+done
+for f in "$DEFAULTS"/st_files/*; do
+    ucf "$f" "$PWD/st_files/${f##*/}"
+    ucfr grfics-plc "$PWD/st_files/${f##*/}"
+done
+
+# The package contains the default program already compiled. If another one is
+# active, or the default was edited, compile that one again.
+ACTIVE=$(tr -d '\r\n' < active_program)
+DEFAULT=$(tr -d '\r\n' < "$DEFAULTS/active_program")
+if [ "$ACTIVE" != "$DEFAULT" ] || ! cmp -s "st_files/$ACTIVE" "$DEFAULTS/st_files/$ACTIVE"; then
+    echo "grfics-plc: compiling the active PLC program, $ACTIVE..."
+    cp core/openplc core/openplc.packaged
+    # The debug data belongs to the program; the web interface does the same
+    if [ -f "st_files/$ACTIVE.dbg" ]; then
+        cp "st_files/$ACTIVE.dbg" core/debug.cpp
+    else
+        cp core/debug.blank core/debug.cpp
+    fi
+    if ! ./scripts/compile_program.sh "$ACTIVE" > /var/log/grfics-plc-compile.log 2>&1; then
+        echo "grfics-plc: $ACTIVE did not compile, see /var/log/grfics-plc-compile.log" >&2
+        echo "grfics-plc: running the default program instead" >&2
+        cp "$DEFAULTS/active_program" active_program
+        mv core/openplc.packaged core/openplc
+    fi
+    rm -f core/openplc.packaged
+fi
+
 systemctl daemon-reload
 
 systemctl enable --now grfics-plc-init.service

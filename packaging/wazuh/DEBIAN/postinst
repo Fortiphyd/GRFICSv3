@@ -30,10 +30,17 @@ install -o wazuh-dashboard -g wazuh-dashboard -m 640 \
 # half-made index and waits forever for "another instance" to finish.
 printf '\n# Added by grfics-wazuh\nopensearch.requestTimeout: 180000\n' \
     >> /etc/wazuh-dashboard/opensearch_dashboards.yml
-install -o wazuh -g wazuh -m 660 \
-    "$SHARE/local_rules.xml" /var/ossec/etc/rules/local_rules.xml
-install -o wazuh -g wazuh -m 660 \
-    "$SHARE/local_decoder.xml" /var/ossec/etc/decoders/local_decoder.xml
+# On a first install these replace Wazuh's examples; after that, ucf keeps
+# them if they were edited.
+export UCF_FORCE_CONFFMISS=1
+[ -n "$2" ] || export UCF_FORCE_CONFFNEW=1
+for f in rules/local_rules.xml decoders/local_decoder.xml; do
+    ucf "$SHARE/${f##*/}" "/var/ossec/etc/$f"
+    ucfr grfics-wazuh "/var/ossec/etc/$f"
+    chown wazuh:wazuh "/var/ossec/etc/$f"
+    chmod 660 "/var/ossec/etc/$f"
+done
+unset UCF_FORCE_CONFFMISS UCF_FORCE_CONFFNEW
 /usr/lib/grfics/wazuh-manager-configure.py
 
 echo admin | /var/ossec/bin/wazuh-keystore -f indexer -k username

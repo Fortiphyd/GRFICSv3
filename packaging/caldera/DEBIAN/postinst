@@ -1,6 +1,17 @@
 #!/bin/bash
 set -e
 
+DEFAULTS=/usr/share/grfics/caldera
+CONF=/usr/src/caldera/conf
+# Logins, plugins and the key Caldera's saved data is encrypted with: ucf
+# keeps the file if it was edited
+UCF_FORCE_CONFFMISS=1 ucf "$DEFAULTS/local.yml" "$CONF/local.yml"
+ucfr grfics-caldera "$CONF/local.yml"
+# Caldera rewrites these itself every time it stops
+for f in agents.yml payloads.yml; do
+    [ -f "$CONF/$f" ] || cp "$DEFAULTS/$f" "$CONF/$f"
+done
+
 systemctl daemon-reload
 systemctl enable grfics-caldera-init.service grfics-caldera.service
 systemctl restart grfics-caldera-init.service grfics-caldera.service
