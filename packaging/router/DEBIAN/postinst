@@ -109,6 +109,7 @@ systemctl enable --now grfics-router-init.service
 systemctl enable --now grfics-flask.service
 systemctl enable --now grfics-suricata.service
 systemctl enable --now grfics-arpmon.service
+systemctl enable --now grfics-ipsblock.service
 systemctl enable --now dnsmasq
 systemctl enable --now ulogd2
 systemctl restart dnsmasq ulogd2

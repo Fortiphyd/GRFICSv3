@@ -7,7 +7,104 @@
     <strong>Status:</strong> 🟢 {{ stats.status }} |
     <strong>Alerts Today:</strong> {{ stats.alerts_today }} |
     <strong>Built-in Rules:</strong> {{ stats.builtin_count }} |
-    <strong>Custom Rules:</strong> {{ stats.rules_count }}
+    <strong>Custom Rules:</strong> {{ stats.rules_count }} |
+    <strong>Block Offenders:</strong> {{ 'On' if ips.enabled else 'Off' }}
+  </div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-header">Block Offenders</div>
+  <div class="card-body">
+    <p class="text-muted">
+      Blocks the source address of matching IDS alerts from sending or receiving anything through the router.
+      The traffic that raised the alert has already passed; only what follows is blocked.
+      Traffic within one subnet, or to the router itself, isn't affected.
+      Alerts only come from zones with IDS monitoring turned on under
+      <a href="{{ url_for('interfaces') }}">Interfaces</a>.
+    </p>
+    <form method="post" action="{{ url_for('save_block_offenders') }}">
+      <div class="form-check form-switch mb-3">
+        <input class="form-check-input" type="checkbox" role="switch" id="ipsEnabled" name="enabled"
+               {% if ips.enabled %}checked{% endif %}>
+        <label class="form-check-label" for="ipsEnabled">Block offenders automatically</label>
+      </div>
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label" for="ipsPriority">Block on alert priority</label>
+          <select class="form-select" id="ipsPriority" name="max_priority">
+            {% for value, text in [(1, '1 (most urgent)'), (2, '1 and 2'), (3, '1, 2 and 3'), (0, 'None, only the signature IDs')] %}
+            <option value="{{ value }}" {% if ips.max_priority == value %}selected{% endif %}>{{ text }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="ipsDuration">Block for</label>
+          <select class="form-select" id="ipsDuration" name="duration">
+            {% for value, text in ips_durations %}
+            <option value="{{ value }}" {% if ips.duration == value %}selected{% endif %}>{{ text }}</option>
+            {% endfor %}
+          </select>
+          <div class="form-text">Each new alert restarts the time.</div>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="ipsSids">Also block on these signature IDs</label>
+          <input class="form-control" id="ipsSids" name="sids" value="{{ ips.sids | join(', ') }}">
+          <div class="form-text">Any priority. Example: 9000001 for Modbus writes.</div>
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="ipsPasslist">Never block (pass list)</label>
+          <textarea class="form-control font-monospace" id="ipsPasslist" name="passlist" rows="6"
+                    spellcheck="false">{{ ips.passlist | join('\n') }}</textarea>
+          <div class="form-text">
+            One address or network per line. The router's own addresses are never blocked.
+            Removing a control system device from this list means a false alarm can cut it off from the process.
+          </div>
+        </div>
+      </div>
+      <div class="mt-3 text-end">
+        <button type="submit" class="btn btn-sm btn-success">Save & Apply</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    Blocked Hosts
+    {% if blocked %}
+    <form method="post" action="{{ url_for('unblock_host') }}">
+      <input type="hidden" name="ip" value="all">
+      <button type="submit" class="btn btn-sm btn-outline-danger">Unblock All</button>
+    </form>
+    {% endif %}
+  </div>
+  <div class="card-body">
+    {% if blocked %}
+      <table class="table table-sm table-striped align-middle">
+        <thead>
+          <tr><th>Address</th><th>Blocked Since</th><th>Time Left</th><th>SID</th><th>Last Alert</th><th></th></tr>
+        </thead>
+        <tbody>
+        {% for b in blocked %}
+          <tr>
+            <td>{{ b.ip }}</td>
+            <td>{{ b.since_text }}</td>
+            <td>{{ b.remaining }}</td>
+            <td>{{ b.sid }}</td>
+            <td>{{ b.signature }}</td>
+            <td class="text-end">
+              <form method="post" action="{{ url_for('unblock_host') }}">
+                <input type="hidden" name="ip" value="{{ b.ip }}">
+                <button type="submit" class="btn btn-sm btn-outline-secondary">Unblock</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="text-muted mb-0">No hosts are blocked.</p>
+    {% endif %}
   </div>
 </div>
 
@@ -71,7 +168,7 @@
     {% if alerts %}
       <table class="table table-sm table-striped">
         <thead>
-          <tr><th>Time</th><th>Source</th><th>Destination</th><th>Protocol</th><th>Signature</th></tr>
+          <tr><th>Time</th><th>Source</th><th>Destination</th><th>Protocol</th><th>Priority</th><th>SID</th><th>Signature</th></tr>
         </thead>
         <tbody>
         {% for a in alerts %}
@@ -80,6 +177,8 @@
             <td>{{ a.src }}</td>
             <td>{{ a.dst }}</td>
             <td>{{ a.proto }}</td>
+            <td>{{ a.priority }}</td>
+            <td>{{ a.sid }}</td>
             <td>{{ a.signature }}</td>
           </tr>
         {% endfor %}

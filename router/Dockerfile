@@ -71,6 +71,7 @@ COPY arp.html /opt/fwui/templates/arp.html
 COPY diagnostics.html /opt/fwui/templates/diagnostics.html
 COPY base.html /opt/fwui/templates/base.html
 COPY arpmon.py /opt/fwui/arpmon.py
+COPY ipsblock.py /opt/fwui/ipsblock.py
 COPY static/ /opt/fwui/static/
 COPY router.conf /etc/supervisor/conf.d/router.conf
 COPY suricata.yaml /etc/suricata/suricata.yaml

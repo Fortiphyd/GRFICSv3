@@ -1,0 +1,12 @@
+[Unit]
+Description=GRFICSv3 IDS block offenders
+After=grfics-router-init.service
+
+[Service]
+ExecStart=python3 /opt/fwui/ipsblock.py
+Restart=on-failure
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
