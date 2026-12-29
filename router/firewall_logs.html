@@ -23,7 +23,7 @@
     {% for e in entries %}
     <tr>
       <td>{{ e.time }}</td>
-      <td><span class="badge bg-{{ 'danger' if e.action == 'DROP' else 'warning' }}">{{ e.action }}</span></td>
+      <td><span class="badge bg-{{ 'danger' if e.action in ('DROP', 'IPS BLOCK') else 'warning' }}">{{ e.action }}</span></td>
       <td>{{ e.proto }}</td>
       <td>{{ e.src }}</td>
       <td>{{ e.dst }}</td>

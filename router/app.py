@@ -6,6 +6,8 @@ from collections import Counter
 from pathlib import Path
 from datetime import datetime
 
+import ipsblock
+
 app = Flask(__name__)
 
 # Admin-configured extra interfaces (beyond the auto-detected LAN/DMZ),
@@ -25,6 +27,9 @@ zone_iface_overrides = {}
 # these. Used where the router should hold only its own interface address —
 # e.g. an LXC that must not also claim the subnet's default gateway. ["DMZ"]
 gateway_skip = []
+
+# "Block offenders" settings for the IDS page, see ipsblock.py.
+ips_config = ipsblock.normalize_config(None)
 
 # Needed by _detect_interface_labels() below (via load_wg_config(), which
 # may run its old-schema migration) before the full constants block further
@@ -376,6 +381,8 @@ def get_recent_alerts(limit=50):
                         "dst": event.get("dest_ip"),
                         "proto": event.get("proto"),
                         "signature": event["alert"].get("signature"),
+                        "sid": event["alert"].get("signature_id"),
+                        "priority": event["alert"].get("severity"),
                     })
             except json.JSONDecodeError:
                 continue
@@ -459,7 +466,7 @@ DEFAULT_RULES = [
 ]
 
 def load_config():
-    global pending_rules, nat_rules, dirty, users, zones, ids_monitor, zone_iface_overrides, gateway_skip, INTERFACE_LABELS
+    global pending_rules, nat_rules, dirty, users, zones, ids_monitor, zone_iface_overrides, gateway_skip, ips_config, INTERFACE_LABELS
     if os.path.exists(CONFIG_PATH):
         with open(CONFIG_PATH) as f:
             data = json.load(f)
@@ -469,6 +476,7 @@ def load_config():
             ids_monitor = {**DEFAULT_IDS_MONITOR, **data.get("ids_monitor", {})}
             zone_iface_overrides = data.get("zone_iface_overrides", {})
             gateway_skip = data.get("gateway_skip", [])
+            ips_config = ipsblock.normalize_config(data.get("ips"))
             if "users" in data:
                 users = data["users"]
             elif "auth" in data:
@@ -485,6 +493,7 @@ def load_config():
         ids_monitor = DEFAULT_IDS_MONITOR.copy()
         zone_iface_overrides = {}
         gateway_skip = []
+        ips_config = ipsblock.normalize_config(None)
         save_config()
     dirty = False
     INTERFACE_LABELS = _detect_interface_labels()
@@ -493,7 +502,7 @@ def load_config():
 def save_config():
     data = {"rules": pending_rules, "nat_rules": nat_rules, "users": users, "zones": zones,
             "ids_monitor": ids_monitor, "zone_iface_overrides": zone_iface_overrides,
-            "gateway_skip": gateway_skip}
+            "gateway_skip": gateway_skip, "ips": ips_config}
     with open(CONFIG_PATH, "w") as f:
         json.dump(data, f, indent=2)
 
@@ -814,6 +823,7 @@ def parse_iptables_rules():
     """
     raw = subprocess.check_output(["iptables", "-S", "FORWARD"], text=True).splitlines()
     managed_lines = {
+        f"-A FORWARD -j {ipsblock.CHAIN}",
         _normalize_ctstate("-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT"),
         _normalize_ctstate("-A FORWARD -m conntrack --ctstate INVALID -j DROP"),
         f"-A FORWARD -s {ICS_SUBNET} -j ACCEPT",
@@ -998,6 +1008,9 @@ def build_iptables_rules(rules, nat_rules=None):
         "-A LOGDROP -j DROP",
         "-A LOGREJECT -m limit --limit 5/second -j NFLOG --nflog-group 1 --nflog-prefix \"FW REJECT: \" ",
         "-A LOGREJECT -j REJECT",
+        # Hosts blocked by the IDS (see ipsblock.py, which owns the chain).
+        # Before the stateful rules, so a block also cuts open connections.
+        f"-A FORWARD -j {ipsblock.CHAIN}",
         # Stateful base rules: pass return traffic, drop invalid packets
         "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT",
         "-A FORWARD -m conntrack --ctstate INVALID -j DROP",
@@ -1070,6 +1083,7 @@ def _apply_rules_now(rules, nat_rules=None):
     rules_text = build_nat_rules(nat_rules) + build_iptables_rules(rules, nat_rules)
     with open(FIREWALL_RULES_PATH, "w") as f:
         f.write(rules_text)
+    ipsblock.ensure_chain()
     subprocess.run(["iptables", "-F", "FORWARD"], check=False)
     subprocess.run(["iptables", "-t", "nat", "-F", "PREROUTING"], check=False)
     return subprocess.run(["iptables-restore", "-n", FIREWALL_RULES_PATH])
@@ -1217,6 +1231,82 @@ def nat_move_rule():
     return redirect(url_for("nat_page"))
 
 
+IPS_DURATIONS = [(300, "5 minutes"), (900, "15 minutes"), (3600, "1 hour"),
+                 (86400, "24 hours"), (0, "Until unblocked")]
+
+
+def blocked_hosts():
+    """Current blocks for the IDS page, newest first."""
+    now = time.time()
+    hosts = []
+    for ip, b in ipsblock.load_blocks().items():
+        if b["expires"] is None:
+            remaining = "until unblocked"
+        elif b["expires"] <= now:
+            continue   # the daemon is about to remove it
+        else:
+            minutes, seconds = divmod(int(b["expires"] - now), 60)
+            hours, minutes = divmod(minutes, 60)
+            remaining = f"{hours}h {minutes}m" if hours else f"{minutes}m {seconds}s"
+        hosts.append({"ip": ip, "sid": b["sid"], "signature": b["signature"],
+                      "since": b["since"], "remaining": remaining,
+                      "since_text": datetime.fromtimestamp(b["since"]).strftime("%Y-%m-%d %H:%M:%S")})
+    return sorted(hosts, key=lambda h: h["since"], reverse=True)
+
+
+def _update_blocks(remove=()):
+    """Bring live blocks in line with ips_config now, not on the daemon's next poll."""
+    try:
+        ipsblock.update(ips_config, remove=remove)
+        return True
+    except (OSError, RuntimeError) as e:
+        flash(f"Updating the blocked hosts failed: {e}", "danger")
+        return False
+
+
+@app.route("/ids/block_offenders", methods=["POST"])
+@login_required
+@admin_required
+def save_block_offenders():
+    global ips_config
+    passlist = [l.strip() for l in request.form.get("passlist", "").splitlines() if l.strip()]
+    _, invalid = ipsblock.parse_passlist(passlist)
+    if invalid:
+        flash("Not saved. These pass list entries aren't IPv4 addresses or networks: "
+              + ", ".join(invalid), "danger")
+        return redirect(url_for("ids"))
+    try:
+        sids = [int(s) for s in re.split(r"[\s,]+", request.form.get("sids", "").strip()) if s]
+        max_priority = int(request.form["max_priority"])
+        duration = int(request.form["duration"])
+    except (KeyError, ValueError):
+        flash("Not saved. Signature IDs must be numbers, separated by commas.", "danger")
+        return redirect(url_for("ids"))
+    if max_priority not in range(4) or duration not in dict(IPS_DURATIONS):
+        flash("Not saved. Unknown priority or block time.", "danger")
+        return redirect(url_for("ids"))
+
+    ips_config = {"enabled": request.form.get("enabled") == "on",
+                  "max_priority": max_priority, "sids": sids,
+                  "duration": duration, "passlist": passlist}
+    save_config()
+    if _update_blocks():
+        flash("Block offenders is " + ("on." if ips_config["enabled"] else "off. No hosts are blocked."),
+              "success")
+    return redirect(url_for("ids"))
+
+
+@app.route("/ids/unblock", methods=["POST"])
+@login_required
+@admin_required
+def unblock_host():
+    ip = request.form.get("ip", "")
+    remove = list(ipsblock.load_blocks()) if ip == "all" else [ip]
+    if _update_blocks(remove=remove):
+        flash("All hosts unblocked." if ip == "all" else f"{ip} unblocked.", "success")
+    return redirect(url_for("ids"))
+
+
 @app.route("/ids")
 @login_required
 def ids():
@@ -1243,6 +1333,9 @@ def ids():
         rule_text=rule_text,
         builtin_rules=builtin_rules,
         stats=stats,
+        ips=ips_config,
+        ips_durations=IPS_DURATIONS,
+        blocked=blocked_hosts(),
     )
 
 
@@ -1856,6 +1949,7 @@ def export_config():
             "ids_monitor": ids_monitor,
             "zone_iface_overrides": zone_iface_overrides,
             "gateway_skip": gateway_skip,
+            "ips": ips_config,
         },
         "users": users,
         "dns": load_dns_config(),
@@ -1883,7 +1977,7 @@ def import_config():
     re-validate subnets for overlap -- the bundle is assumed to already be
     an internally-consistent config that was exported from a working router.
     """
-    global pending_rules, nat_rules, zones, ids_monitor, zone_iface_overrides, gateway_skip, users, dirty
+    global pending_rules, nat_rules, zones, ids_monitor, zone_iface_overrides, gateway_skip, ips_config, users, dirty
 
     upload = request.files.get("config_file")
     if not upload or not upload.filename:
@@ -1916,11 +2010,13 @@ def import_config():
     ids_monitor = {**DEFAULT_IDS_MONITOR, **firewall.get("ids_monitor", {})}
     zone_iface_overrides = firewall.get("zone_iface_overrides", {})
     gateway_skip = firewall.get("gateway_skip", [])
+    ips_config = ipsblock.normalize_config(firewall.get("ips"))
     users = imported_users
     save_config()
     dirty = False
     _apply_network()
     fw_proc = _apply_rules_now(pending_rules, nat_rules)
+    _update_blocks()
 
     # --- DNS ---
     save_dns_config(dns_cfg)

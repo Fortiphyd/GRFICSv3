@@ -30,6 +30,7 @@ chmod 755 "$STAGING/DEBIAN/postinst" "$STAGING/DEBIAN/prerm"
 mkdir -p "$STAGING/opt/fwui/templates" "$STAGING/opt/fwui/static"
 cp "$REPO_ROOT/router/app.py" "$STAGING/opt/fwui/"
 cp "$REPO_ROOT/router/arpmon.py" "$STAGING/opt/fwui/"
+cp "$REPO_ROOT/router/ipsblock.py" "$STAGING/opt/fwui/"
 cp "$REPO_ROOT/router"/*.html "$STAGING/opt/fwui/templates/"
 cp -r "$REPO_ROOT/router/static/"* "$STAGING/opt/fwui/static/"
 
